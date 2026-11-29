@@ -9,6 +9,7 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private InputAction rotation;
     [SerializeField] private InputAction move;
     [SerializeField] private InputAction shoot;
+    [SerializeField] private InputAction dash;
 
     [Header("Movement Settings")] 
     [SerializeField] private float moveForce = 10f;
@@ -22,6 +23,13 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float airRegenRate = 12f;
     [SerializeField] private float minStaminaToThrust = 5f;
     [SerializeField] private MicroBar staminaBar;
+
+    [Header("Dash Settings")]
+    [SerializeField] private float dashSpeed = 16f;
+    [SerializeField] private float dashDuration = 0.16f;
+    [SerializeField] private float dashCooldown = 0.6f;
+    [SerializeField] private float dashStaminaCost = 20f;
+    [SerializeField] private ParticleSystem dashParticleSystem;
 
     [Header("Ground Detection")]
     [SerializeField] private Transform groundCheck;
@@ -41,6 +49,11 @@ public class PlayerMovement : MonoBehaviour
     private bool isGrounded;
     private float currentStamina;
     private bool canThrust = true;
+    private bool isDashing;
+    private float dashTimeRemaining;
+    private float nextDashTime;
+    private Vector3 dashDirection;
+    private bool previousUseGravity;
 
     void OnEnable()
     {
@@ -48,6 +61,8 @@ public class PlayerMovement : MonoBehaviour
         rotation.Enable();
         shoot.Enable();
         move.Enable();
+        dash.Enable();
+        dash.performed += OnDashPerformed;
     }
 
     void Start()
@@ -65,6 +80,7 @@ public class PlayerMovement : MonoBehaviour
 
     void OnDisable()
     {
+        dash.performed -= OnDashPerformed;
         thrust.Disable();
         rotation.Disable();
         shoot.Disable();
@@ -74,6 +90,13 @@ public class PlayerMovement : MonoBehaviour
     void FixedUpdate()
     {
         CheckGround();
+
+        if (isDashing)
+        {
+            ProcessDash();
+            ProcessShooting();
+            return;
+        }
 
         bool wantsToThrust = thrust.IsPressed();
         bool activeThrust = wantsToThrust && canThrust && currentStamina > 0.01f;
@@ -320,6 +343,104 @@ public class PlayerMovement : MonoBehaviour
         {
             UpdateAnim animType = currentStamina < previousStamina ? UpdateAnim.Damage : UpdateAnim.Heal;
             staminaBar.UpdateBar(currentStamina, animType);
+        }
+    }
+
+    private void OnDashPerformed(InputAction.CallbackContext ctx)
+    {
+        TryStartDash();
+    }
+    private void TryStartDash()
+    {
+        if (isDashing || Time.time < nextDashTime) return;
+        if (currentStamina < dashStaminaCost) return;
+
+        float moveX = move.ReadValue<float>();
+        Vector3 dir = Vector3.zero;
+
+        if (Mathf.Abs(moveX) > 0.05f)
+        {
+            dir = new Vector3(Mathf.Sign(moveX), 0f, 0f);
+        }
+        else if (animator != null)
+        {
+            float yAngle = animator.transform.localEulerAngles.y;
+            float facingSign = (yAngle > 180f || Mathf.Approximately(yAngle, -90f)) ? -1f : 1f;
+            dir = new Vector3(facingSign, 0f, 0f);
+        }
+        else
+        {
+            dir = Vector3.right;
+        }
+
+        dashDirection = dir.normalized;
+        isDashing = true;
+        dashTimeRemaining = dashDuration;
+        nextDashTime = Time.time + dashCooldown;
+
+        currentStamina = Mathf.Max(0f, currentStamina - dashStaminaCost);
+        if (currentStamina <= 0.01f)
+        {
+            canThrust = false;
+        }
+
+        if (staminaBar != null)
+        {
+            staminaBar.UpdateBar(currentStamina, UpdateAnim.Damage);
+        }
+
+        if (rb != null)
+        {
+            previousUseGravity = rb.useGravity;
+            rb.useGravity = false;
+        }
+
+        if (dashParticleSystem != null)
+        {
+            if (dashParticleSystem.isPlaying) dashParticleSystem.Stop();
+            dashParticleSystem.Play();
+        }
+
+        if (animator != null)
+        {
+            animator.SetBool("isDashing", true);
+        }
+    }
+
+    private void ProcessDash()
+    {
+        dashTimeRemaining -= Time.fixedDeltaTime;
+
+        if (rb != null)
+        {
+            Vector3 vel = dashDirection * dashSpeed;
+            vel.z = 0f;
+            rb.linearVelocity = vel;
+        }
+        else
+        {
+            transform.position += dashDirection * (dashSpeed * Time.fixedDeltaTime);
+        }
+
+        if (dashTimeRemaining <= 0f)
+        {
+            EndDash();
+        }
+    }
+
+    private void EndDash()
+    {
+        isDashing = false;
+
+        if (rb != null)
+        {
+            rb.useGravity = previousUseGravity;
+            rb.linearVelocity *= 0.5f;
+        }
+
+        if (animator != null)
+        {
+            animator.SetBool("isDashing", false);
         }
     }
 }

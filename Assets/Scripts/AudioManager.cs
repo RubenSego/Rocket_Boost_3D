@@ -20,6 +20,7 @@ public class AudioManager : MonoBehaviour
             return;
         }
         Instance = this;
+        DontDestroyOnLoad(gameObject);
     }
 
     public void PlaySFX(AudioClip clip, float volumeScale = 1f)
@@ -31,6 +32,8 @@ public class AudioManager : MonoBehaviour
     public void PlayMusic(AudioClip clip, bool loop = true)
     {
         if (clip == null || musicSource == null) return;
+        if (musicSource.clip == clip && musicSource.isPlaying) return;
+        
         musicSource.clip = clip;
         musicSource.loop = loop;
         musicSource.Play();

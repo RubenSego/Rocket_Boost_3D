@@ -5,11 +5,27 @@ public class SceneMusicTrigger : MonoBehaviour
     [SerializeField] private AudioClip sceneMusic;
     [SerializeField] private bool loop = true;
 
-    void Awake()
+    private bool musicStarted;
+
+    private void Awake()
     {
-        if (AudioManager.Instance != null && sceneMusic != null)
+        TryPlayMusic();
+    }
+
+    private void Start()
+    {
+        if (!musicStarted)
         {
-            AudioManager.Instance.PlayMusic(sceneMusic, loop);
+            TryPlayMusic();
         }
+    }
+
+    private void TryPlayMusic()
+    {
+        if (musicStarted || sceneMusic == null || AudioManager.Instance == null)
+            return;
+
+        AudioManager.Instance.PlayMusic(sceneMusic, loop);
+        musicStarted = true;
     }
 }

@@ -86,4 +86,11 @@ public class PauseMenuController : MonoBehaviour
         isPaused = false;
         SceneManager.LoadScene(mainMenuSceneName);
     }
+
+    // To load a specific level.
+    public void LoadSpecificLevel(string sceneName)
+    {
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(sceneName);
+    }
 }

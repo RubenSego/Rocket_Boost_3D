@@ -140,8 +140,8 @@ Material:
     - _DstBlendAlpha: 0
     - _EnvironmentReflections: 1
     - _Float: 0.3
-    - _FoamAmount: 2.58
-    - _FoatCutOff: 7.98
+    - _FoamAmount: 1
+    - _FoatCutOff: 1.5
     - _GlossMapScale: 0
     - _Glossiness: 0
     - _GlossyReflections: 0

@@ -65,4 +65,13 @@ public class MainMenuController : MonoBehaviour
         Time.timeScale = 1f;
         SceneManager.LoadScene(sceneName);
     }
+
+    // To play the latest unlocked level.
+    public void PlayCurrentProgress()
+    {
+        if (ProgressManager.Instance != null)
+        {
+            ProgressManager.Instance.PlayLatestUnlockedLevel();
+        }
+    }
 }

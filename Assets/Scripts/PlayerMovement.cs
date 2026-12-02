@@ -322,23 +322,28 @@ public class PlayerMovement : MonoBehaviour
 
         if (isThrusting)
         {
+            // Drain stamina continuously while actively thrusting
             currentStamina = Mathf.Max(0f, currentStamina - staminaDrainRate * Time.fixedDeltaTime);
             if (currentStamina <= 0.01f)
             {
+                // Block further thrust once stamina is depleted
                 canThrust = false;
             }
         }
         else
         {
+            // Regenerate faster on the ground than in mid-air
             float regenRate = isGrounded ? groundRegenRate : airRegenRate;
             currentStamina = Mathf.Min(maxStamina, currentStamina + regenRate * Time.fixedDeltaTime);
 
+            // Re-enable thrust once stamina recovers above the minimum threshold
             if (!canThrust && currentStamina >= minStaminaToThrust)
             {
                 canThrust = true;
             }
         }
 
+        // Update the UI bar and choose animation direction based on stamina change
         if (staminaBar != null && !Mathf.Approximately(currentStamina, previousStamina))
         {
             UpdateAnim animType = currentStamina < previousStamina ? UpdateAnim.Damage : UpdateAnim.Heal;
@@ -348,20 +353,21 @@ public class PlayerMovement : MonoBehaviour
 
     private void OnDashPerformed(InputAction.CallbackContext ctx)
     {
+        // Forward input action trigger to dash initialization logic
         TryStartDash();
     }
     private void TryStartDash()
     {
+        // Prevent dashing if already dashing, on cooldown, or lacking stamina
         if (isDashing || Time.time < nextDashTime) return;
         if (currentStamina < dashStaminaCost) return;
 
         float moveX = move.ReadValue<float>();
         Vector3 dir = Vector3.zero;
 
-        if (Mathf.Abs(moveX) > 0.05f)
-        {
+        // Prefer horizontal input; otherwise use the character's facing direction
+        if (Mathf.Abs(moveX) > 0.05f) 
             dir = new Vector3(Mathf.Sign(moveX), 0f, 0f);
-        }
         else if (animator != null)
         {
             float yAngle = animator.transform.localEulerAngles.y;
@@ -373,44 +379,34 @@ public class PlayerMovement : MonoBehaviour
             dir = Vector3.right;
         }
 
+        // Set dash state, cooldown, and consume stamina
         dashDirection = dir.normalized;
         isDashing = true;
         dashTimeRemaining = dashDuration;
         nextDashTime = Time.time + dashCooldown;
 
+        // Spend dash stamina and block thrusting if stamina hits zero
         currentStamina = Mathf.Max(0f, currentStamina - dashStaminaCost);
-        if (currentStamina <= 0.01f)
-        {
-            canThrust = false;
-        }
+        if (currentStamina <= 0.01f) canThrust = false;
+        if (staminaBar != null)      staminaBar.UpdateBar(currentStamina, UpdateAnim.Damage);
 
-        if (staminaBar != null)
-        {
-            staminaBar.UpdateBar(currentStamina, UpdateAnim.Damage);
-        }
-
+        // Disable gravity temporarily for a flat horizontal burst
         if (rb != null)
         {
             previousUseGravity = rb.useGravity;
             rb.useGravity = false;
         }
 
-        if (dashParticleSystem != null)
-        {
-            if (dashParticleSystem.isPlaying) dashParticleSystem.Stop();
-            dashParticleSystem.Play();
-        }
-
-        if (animator != null)
-        {
-            animator.SetBool("isDashing", true);
-        }
+        // Restart dash particle burst and trigger dash animation state
+        if (dashParticleSystem != null) dashParticleSystem.Play();
+        if (animator != null) animator.SetBool("isDashing", true);
     }
 
     private void ProcessDash()
     {
         dashTimeRemaining -= Time.fixedDeltaTime;
 
+        // Drive horizontal velocity during the dash while keeping Z locked to 0
         if (rb != null)
         {
             Vector3 vel = dashDirection * dashSpeed;
@@ -432,6 +428,7 @@ public class PlayerMovement : MonoBehaviour
     {
         isDashing = false;
 
+        // Restore original gravity state and dampen residual speed to avoid overshooting
         if (rb != null)
         {
             rb.useGravity = previousUseGravity;

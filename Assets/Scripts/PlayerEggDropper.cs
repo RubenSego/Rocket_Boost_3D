@@ -89,22 +89,28 @@ public class PlayerEggDropper : MonoBehaviour
 
     private void DropEgg()
     {
+        // Ensure a valid prefab is assigned and the player still has eggs available
         if (explosiveEggPrefab == null || currentEggs <= 0) return;
 
+        // Spend one egg, start the drop cooldown, and update the HUD counter
         currentEggs--;
         nextDropTime = Time.time + dropCooldown;
         RefreshHUD();
 
+        // Use the dedicated drop point if set; otherwise fall back to a relative offset
         Vector3 spawnPos = dropPoint != null ? dropPoint.position : transform.position + fallbackOffset;
 
+        // Spawn the explosive egg without initial rotation
         GameObject egg = Instantiate(explosiveEggPrefab, spawnPos, Quaternion.identity);
 
+        // Prevent immediate collision between the player and the newly spawned egg
         Collider eggCollider = egg.GetComponent<Collider>();
         if (playerCollider != null && eggCollider != null)
         {
             Physics.IgnoreCollision(playerCollider, eggCollider);
         }
 
+        // Carry over horizontal velocity while zeroing vertical velocity for predictable drop physics
         Rigidbody eggRb = egg.GetComponent<Rigidbody>();
         if (eggRb != null && playerRigidbody != null)
         {
@@ -113,6 +119,7 @@ public class PlayerEggDropper : MonoBehaviour
             eggRb.linearVelocity = inheritedVel;
         }
 
+        // Play the drop sound effect safely if an AudioManager instance is present
         if (dropClip != null)
         {
             AudioManager.Instance?.PlaySFX(dropClip);
